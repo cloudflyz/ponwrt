@@ -1,0 +1,19 @@
+#!/bin/sh
+# Register the Maofan theme with LuCI (System -> Language and Style).
+# Select it on first install (new theme entry) so the firmware boots with it;
+# an upgrade or an existing user choice is never overridden.
+# Local divergence from upstream: upstream only registers the theme and leaves
+# activation to install.sh; firmware images need a default theme out of the box.
+
+new=0
+if [ -z "$(uci -q get luci.themes.Maofan)" ]; then
+	new=1
+fi
+uci -q set luci.themes.Maofan=/luci-static/maofan || exit 1
+
+if [ "$PKG_UPGRADE" != 1 ] && [ "$new" = 1 ]; then
+	uci -q set luci.main.mediaurlbase=/luci-static/maofan
+fi
+
+uci -q commit luci
+exit 0
