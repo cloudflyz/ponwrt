@@ -283,7 +283,7 @@ jobs:
             echo "toolchain_cache_hit: ${{ steps.tk-restore.outputs.cache-hit }}"
             echo
             echo "images:"
-            ls -l out/*.bin | awk '{print "  " $5 " " $9}'
+            ls -l out/*.itb | awk '{print "  " $5 " " $9}'
           } > out/buildinfo.txt
           cat out/buildinfo.txt
 
