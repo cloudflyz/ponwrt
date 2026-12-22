@@ -53,6 +53,11 @@ concurrency:
 env:
   TZ: Asia/Shanghai
   PROFILE: znxt_zn504xg-d
+  # ccache：按内容校验编译器；跨 commit 复用对象，避免每次同步上游全量重编
+  CCACHE_COMPILERCHECK: content
+  CCACHE_SLOPPINESS: file_macro,locale,time_macros
+  CCACHE_MAXSIZE: 3G
+  CCACHE_COMPRESS: "true"
 
 jobs:
   build:
@@ -189,7 +194,10 @@ jobs:
           ./scripts/kconfig.pl + "configs/${{ steps.p.outputs.target }}.config" configs/release.config > .config.base
           ./scripts/kconfig.pl + .config.base configs/zn504-extra.config > .config
           rm -f .config.base
+          # 打开 ccache（DEVEL 是 CCACHE 的前置开关；缓存目录默认 $(TOPDIR)/.ccache）
+          printf 'CONFIG_DEVEL=y\nCONFIG_CCACHE=y\n' >> .config
           make defconfig
+          grep -q '^CONFIG_CCACHE=y$' .config || { echo "::error::CONFIG_CCACHE 未生效"; exit 1; }
 
       # ---------------------------------------------------------------
       # defconfig 会把 feeds 里不存在的包静默剔除，编完才发现就晚了。
@@ -220,6 +228,17 @@ jobs:
           [ "$fail" -eq 0 ] || exit 1
           echo "机型 + PON 链路 + 附加包校验通过"
 
+      - name: Cache compiler output
+        uses: actions/cache@v4
+        with:
+          # 按 target + 配置哈希分键，run_id 只用于每次保存新副本；
+          # restore-keys 前缀保证同步上游（cfg_hash 变化）时仍能拿到上一份缓存
+          path: .ccache
+          key: ponwrt-ccache-${{ steps.p.outputs.target }}-${{ steps.p.outputs.cfg_hash }}-${{ github.run_id }}
+          restore-keys: |
+            ponwrt-ccache-${{ steps.p.outputs.target }}-${{ steps.p.outputs.cfg_hash }}-
+            ponwrt-ccache-${{ steps.p.outputs.target }}-
+
       - name: Build toolchain only
         if: steps.p.outputs.mode == 'toolchain'
         run: make tools/install toolchain/install -j"$(nproc)" V=s
@@ -231,7 +250,10 @@ jobs:
       - name: Build firmware
         id: compile
         if: steps.p.outputs.mode == 'firmware'
-        run: make -j"$(nproc)" V=s
+        run: |
+          make -j"$(nproc)" V=s
+          echo "===== ccache 统计 ====="
+          ccache -s | tee -a "$GITHUB_STEP_SUMMARY" || true
 
       # ---------------------------------------------------------------
       # 收集：镜像 + manifest + SHA256SUMS + 构建信息
