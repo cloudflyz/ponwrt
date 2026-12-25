@@ -341,7 +341,12 @@ jobs:
             gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
           fi
 
+          NOTES_FILE="docs/release-notes/zn504xg-d.md"
           {
+            if [ -f "$NOTES_FILE" ]; then
+              cat "$NOTES_FILE"
+              echo ""
+            fi
             echo "## ZN504XG-D 固件（$TARGET）"
             echo ""
             echo '```'
